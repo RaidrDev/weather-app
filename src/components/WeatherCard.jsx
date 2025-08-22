@@ -170,7 +170,7 @@ export const WeatherCard = ({ data }) => {
               {stat.icon}
             </div>
             <p className="text-sm text-gray-300 mb-1">{stat.label}</p>
-            <p className="text-lg font-semibold text-white">{stat.value}</p>
+            <div className="text-lg font-semibold text-white">{stat.value}</div>
           </motion.div>
         ))}
       </div>

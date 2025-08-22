@@ -9,7 +9,7 @@ import { WeatherChart } from "./components/WeatherChart";
 import { useWeather } from "./hooks/useWeather";
 
 function App() {
-  const { weatherData, loading, error, fetchWeather } = useWeather();
+  const { weatherData, loading, error, fetchWeather, loadCurrentLocationWeather } = useWeather();
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -24,6 +24,10 @@ function App() {
   const itemVariants = {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0 },
+  };
+
+  const handleLocationClick = () => {
+    loadCurrentLocationWeather();
   };
 
   return (
@@ -74,7 +78,12 @@ function App() {
         >
           {/* Barra de búsqueda */}
           <motion.div variants={itemVariants}>
-            <SearchBar onSearch={fetchWeather} loading={loading} />
+            <SearchBar 
+              onSearch={fetchWeather} 
+              onLocationClick={handleLocationClick}
+              loading={loading} 
+              locationLoading={loading}
+            />
           </motion.div>
 
           {/* Mensaje de error */}

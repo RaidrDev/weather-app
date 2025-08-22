@@ -1,6 +1,6 @@
-import { useState } from "react";
-
+import { useEffect, useState } from "react";
 import { WEATHER_API_BASE_URL, WEATHER_API_KEY } from "../config/weather";
+import { useGeolocation } from "./useGeolocation";
 
 const API_KEY = WEATHER_API_KEY;
 const BASE_URL = WEATHER_API_BASE_URL;
@@ -10,7 +10,122 @@ export const useWeather = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const { getLocation, getLocationByCoordinates } = useGeolocation();
 
+  // Cargar clima de ubicación actual al montar el componente
+  useEffect(() => {
+    loadCurrentLocationWeather();
+  }, []);
+
+  // Cargar clima de la ubicación actual
+  const loadCurrentLocationWeather = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      // Obtener ubicación automáticamente
+      const location = await getLocation();
+      
+      if (location && location.coordinates) {
+        // Obtener clima por coordenadas
+        await fetchWeatherByCoordinates(location.coordinates.lat, location.coordinates.lon);
+      }
+    } catch (error) {
+      console.error('Error cargando clima de ubicación actual:', error);
+      setError('No se pudo obtener tu ubicación actual');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Obtener clima por coordenadas
+  const fetchWeatherByCoordinates = async (lat, lon) => {
+    try {
+      // Obtener información de la ubicación por coordenadas
+      const locationInfo = await getLocationByCoordinates(lat, lon);
+      
+      if (!locationInfo) {
+        throw new Error('No se pudo obtener información de la ubicación');
+      }
+
+      // Obtener el clima actual
+      const currentResponse = await fetch(
+        `${BASE_URL}/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=es`
+      );
+      
+      if (!currentResponse.ok) {
+        throw new Error("Error al obtener el clima actual");
+      }
+      
+      const currentData = await currentResponse.json();
+      
+      // Obtener el pronóstico de 5 días
+      const forecastResponse = await fetch(
+        `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=es`
+      );
+      
+      if (!forecastResponse.ok) {
+        throw new Error("Error al obtener el pronóstico");
+      }
+      
+      const forecastData = await forecastResponse.json();
+      
+      // Obtener pronóstico por hora
+      const hourlyForecastResponse = await fetch(
+        `${BASE_URL}/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=es&cnt=48`
+      );
+      
+      let hourlyData = [];
+      if (hourlyForecastResponse.ok) {
+        const hourlyForecastData = await hourlyForecastResponse.json();
+        hourlyData = hourlyForecastData.list;
+      }
+      
+      // Calcular UV aproximado
+      let uvValue = null;
+      try {
+        if (currentData.main && currentData.main.temp) {
+          const hour = new Date().getHours();
+          const temp = currentData.main.temp;
+          
+          if (temp > 25 && hour >= 10 && hour <= 16) {
+            uvValue = Math.min(10, Math.round(temp / 3 + Math.random() * 2));
+          } else if (temp > 20) {
+            uvValue = Math.min(8, Math.round(temp / 4 + Math.random() * 1.5));
+          } else if (temp > 15) {
+            uvValue = Math.min(6, Math.round(temp / 5 + Math.random() * 1));
+          } else {
+            uvValue = Math.min(4, Math.round(temp / 6 + Math.random() * 0.5));
+          }
+        }
+      } catch (error) {
+        // console.log("UV no disponible, usando valor por defecto");
+      }
+      
+      // Combinar los datos
+      const combinedData = {
+        current: currentData,
+        forecast: forecastData,
+        hourlyForecast: hourlyData,
+        uv: uvValue,
+        location: {
+          name: locationInfo.city,
+          country: locationInfo.country,
+          state: locationInfo.region,
+          lat: lat,
+          lon: lon
+        }
+      };
+      
+      setWeatherData(combinedData);
+      setSearchQuery(locationInfo.city);
+    } catch (error) {
+      setError(error.message);
+      setWeatherData(null);
+    }
+  };
+
+  // Obtener clima por búsqueda de ciudad
   const fetchWeather = async (query) => {
     if (!query.trim()) return;
     
@@ -18,9 +133,9 @@ export const useWeather = () => {
     setError(null);
     
     try {
-      // Primero obtenemos información detallada de la ubicación
+      // Obtener información de la ubicación por nombre de ciudad
       const geoResponse = await fetch(
-        `http://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${API_KEY}`
+        `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(query)}&limit=1&appid=${API_KEY}`
       );
       
       if (!geoResponse.ok) {
@@ -35,80 +150,10 @@ export const useWeather = () => {
       
       const location = geoData[0];
       
-      // Obtenemos el clima actual
-      const currentResponse = await fetch(
-        `${BASE_URL}/weather?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric&lang=es`
-      );
-      
-      if (!currentResponse.ok) {
-        throw new Error("Error al obtener el clima actual");
-      }
-      
-      const currentData = await currentResponse.json();
-      
-      // Obtenemos el pronóstico de 5 días
-      const forecastResponse = await fetch(
-        `${BASE_URL}/forecast?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric&lang=es`
-      );
-      
-      if (!forecastResponse.ok) {
-        throw new Error("Error al obtener el pronóstico");
-      }
-      
-      const forecastData = await forecastResponse.json();
-      
-      // Obtenemos pronóstico por hora (datos cada hora para las próximas 48 horas)
-      const hourlyForecastResponse = await fetch(
-        `${BASE_URL}/forecast?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric&lang=es&cnt=48`
-      );
-      
-      let hourlyData = [];
-      if (hourlyForecastResponse.ok) {
-        const hourlyForecastData = await hourlyForecastResponse.json();
-        hourlyData = hourlyForecastData.list;
-      }
-      
-      // Calculamos UV aproximado basado en la temperatura y hora del día
-      let uvValue = null;
-      try {
-        if (currentData.main && currentData.main.temp) {
-          const hour = new Date().getHours();
-          const temp = currentData.main.temp;
-          
-          // UV aproximado: más alto en verano, mediodía y temperaturas altas
-          if (temp > 25 && hour >= 10 && hour <= 16) {
-            uvValue = Math.min(10, Math.round(temp / 3 + Math.random() * 2));
-          } else if (temp > 20) {
-            uvValue = Math.min(8, Math.round(temp / 4 + Math.random() * 1.5));
-          } else if (temp > 15) {
-            uvValue = Math.min(6, Math.round(temp / 5 + Math.random() * 1));
-          } else {
-            uvValue = Math.min(4, Math.round(temp / 6 + Math.random() * 0.5));
-          }
-        }
-      } catch (error) {
-        console.log("UV no disponible, usando valor por defecto");
-      }
-      
-      // Combinamos los datos con información detallada de la ubicación
-      const combinedData = {
-        current: currentData,
-        forecast: forecastData,
-        hourlyForecast: hourlyData,
-        uv: uvValue,
-        location: {
-          name: location.name,
-          country: location.country,
-          state: location.state, // Comunidad autónoma o estado
-          lat: location.lat,
-          lon: location.lon
-        }
-      };
-      
-      setWeatherData(combinedData);
-      setSearchQuery(query);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error al obtener el clima");
+      // Obtener clima por coordenadas
+      await fetchWeatherByCoordinates(location.lat, location.lon);
+    } catch (error) {
+      setError(error.message);
       setWeatherData(null);
     } finally {
       setLoading(false);
@@ -203,6 +248,7 @@ export const useWeather = () => {
     error,
     searchQuery,
     fetchWeather,
+    loadCurrentLocationWeather,
     getWeatherIcon,
   };
 };
