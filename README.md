@@ -126,3 +126,27 @@ Este proyecto está bajo la Licencia MIT.
 Las contribuciones son bienvenidas. Por favor, abre un issue o pull request.
 
 ---
+
+## 🚀 Configuración
+
+### Variables de Entorno
+
+1. **Copia el archivo de ejemplo:**
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Edita el archivo `.env` y agrega tu API key:**
+   ```bash
+   REACT_APP_WEATHER_API_KEY=tu_api_key_de_openweathermap
+   ```
+
+3. **Obtén tu API key gratuita en:** [OpenWeatherMap](https://openweathermap.org/api)
+
+### ⚠️ IMPORTANTE - Seguridad
+
+- **NUNCA** subas tu API key al repositorio
+- El archivo `.env` está en `.gitignore` por seguridad
+- Si accidentalmente expusiste tu API key, **regenera una nueva inmediatamente**
+
+## 🛠️ Instalación
